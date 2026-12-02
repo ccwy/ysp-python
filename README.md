@@ -10,10 +10,11 @@
 
 ```
 .
-├── Dockerfile                     # 最小 python:3.11-alpine 镜像
+├── Dockerfile                     # python:3.11-alpine + Node.js（4K/WASM 引擎）
 ├── .dockerignore
 ├── docker-compose.yml             # 一键部署（推荐）
 ├── ysp-live-v20261124.py          # 脚本本体
+├── ysp-engine.js                  # Web WASM 伴生引擎（4K/高码率，Node 运行）
 ├── .github/workflows/
 │   └── docker-image.yml           # CI：构建多架构镜像并推送到 GHCR（私有）
 └── README.md
@@ -100,7 +101,7 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 | `--timeout` | 设备协议 HTTP 超时（秒） | `10.0` |
 | `--no-engine` | 不启动 Web WASM 伴生引擎（纯 Python 模式建议带上） | 关 |
 
-> 说明：`--engine-port`（默认 8787）是 Web WASM 伴生引擎端口，**只有在镜像里提供 `ysp-engine.js` 时才会启用**。纯 Python 镜像不含该文件，脚本会自动跳过并回退，无需处理。
+> 说明：`--engine-port`（默认 8787）是 Web WASM 伴生引擎端口。**本镜像已内置 `ysp-engine.js` 并安装 Node.js，默认启用该引擎**（4K/高码率）；如需退回纯 Python，启动加 `--no-engine` 即可。
 
 ---
 
@@ -148,11 +149,12 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 `python:3.11-alpine` 默认无 tzdata。如需要本地时间，在 Dockerfile 里加 `RUN apk add --no-cache tzdata`（Alpine 用 apk，不是 apt-get），再设 `ENV TZ=Asia/Shanghai`。
 
 **4）镜像多大？**
-基础镜像是官方最小的 `python:3.11-alpine`——**Alpine 底包本身约 5MB**，但加上 CPython 解释器 + 标准库后，整个镜像约 **45–55MB**，相比 `python:3.11-slim`（约 130MB）已大幅缩小。
-> 说明：**不存在「约 5MB 又能跑完整 Python 标准库」的镜像**——5MB 指的是空的 Alpine 底包；光 CPython + 标准库就要 40MB 左右。若还要更小，只能裁掉标准库做静态编译，容易跑不起来，不建议。
+基础镜像是最小的 `python:3.11-alpine`；为启用 4K/WASM 又叠加了 Alpine 的 `nodejs`。纯 Python 版约 45–55MB，**加 Node.js 后大致 ~100MB 量级**（具体以实际 build 为准）——这是保留 4K 的代价。
 
-**5）为什么没有 `ysp-engine.js` / 4K WASM 引擎？**
-本方案按"纯 Python 环境即可运行"需求制作，脚本在缺少 `ysp-engine.js` 时会自动跳过引擎、回退到设备协议 / 1080p，功能照常。如需完整 4K 引擎，把 `ysp-engine.js` 放进仓库根目录，并在 Dockerfile 里加装 Node.js（`FROM node:20-slim` 作为基础层或将 node 拷入）即可启用。
+**5）4K / WASM 引擎怎么启用？想关掉呢？**
+镜像已内置 `ysp-engine.js` 并安装了 Node.js，**默认启用 WASM 引擎**（4K/高码率走引擎），脚本启动时会自动拉起 `node ysp-engine.js`。
+- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-live:local 8767 --no-4k --no-engine`。
+- 镜像已内置 `.ts` 分段修复（否则 Docker/WASM 路径在 ffmpeg / VLC 等真实播放器上会白屏）。
 
 **6）想开机自启 / 崩溃自动重启？**
 `docker run` 已带 `--restart unless-stopped`；compose 里已配 `restart: unless-stopped`。
