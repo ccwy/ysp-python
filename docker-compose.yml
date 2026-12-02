@@ -3,18 +3,26 @@ services:
     build: .
     image: ysp-python:latest
     container_name: ysp-python
+    # 群晖 Container Manager：显式使用 bridge 网络
+    network_mode: bridge
     ports:
       - "28767:28767"
     environment:
-      # 持久化目录（脚本会读写设备身份 / 缓存状态）
+      # 容器内数据目录（脚本读写设备身份 / 缓存状态）
       YSP_DATA_DIR: /data
-      # 如需时间戳正确，取消下一行注释（并确保镜像内有 tzdata，见 README FAQ）
+      # 需要本地时区时取消下行（镜像需内置 tzdata）
       # TZ: Asia/Shanghai
     volumes:
-      - ysp-python-data:/data
+      # 【绑定挂载，不要用命名卷】
+      #   - 命名卷会落在 @docker/volumes 下，群晖 File Station 看不到、不好备份；
+      #   - 绑定挂载落在「项目目录/data」，群晖里可见、可备份、可迁移。
+      # 相对路径以 docker-compose.yml 所在目录为基准
+      # （群晖即 /volume1/docker/ysp-python/data）。
+      - ./data:/data
     restart: unless-stopped
+    # 群晖上 ./data 属主通常是 root；容器默认非 root(uid 10001) 会写不进去。
+    # 以 root 运行，保证持久化目录可写。
+    # 如需非 root：删掉下面这行，并把宿主机 ./data 属主改成 10001（chown -R 10001:10001 ./data）。
+    user: "0:0"
     # 默认启用 4K/WASM 引擎（不加 --no-engine）。改端口或退回纯 1080p 时覆盖 command：
     # command: ["9000", "--no-4k", "--no-engine"]
-
-volumes:
-  ysp-python-data:

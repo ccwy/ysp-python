@@ -125,21 +125,23 @@ docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 
 ---
 
-## 五、数据持久化
+## 五、数据持久化（群晖 / 绑定挂载说明）
 
-脚本会把「设备身份 / 缓存状态」写到 `YSP_DATA_DIR`（默认 `/data`）。用命名卷 `-v ysp-python-data:/data` 挂载后：
+脚本把「设备身份 / 缓存状态」写到 `YSP_DATA_DIR`（容器内 `/data`）。
 
-- 重建容器不会"变成一台新设备"，减少反复注册；
-- 想彻底重置（重新生成身份）：`docker volume rm ysp-python-data`（先 `docker rm -f ysp-python`）。
+- **推荐（compose / 群晖）：绑定挂载 `./data:/data`**。数据落在 `docker-compose.yml` 同级的 `data/` 目录——群晖即 `/volume1/docker/ysp-python/data`，在 **File Station 里可见、可备份、可迁移**（命名卷藏在 `@docker/volumes` 下，不便管理，故不采用）。
+- **权限**：群晖上 `./data` 属主通常是 root，容器默认非 root(uid 10001) 写不进去；compose 已用 `user: "0:0"`（root）运行解决。
+- **重置**：`docker compose down` 后 `rm -rf ./data`，再 `docker compose up -d`，即重新生成设备身份。
+- 若用普通 `docker run`（非 compose）：也可继续用命名卷 `-v ysp-python-data:/data`，重置用 `docker volume rm ysp-python-data`。
 
 ---
 
 ## 六、常见问题（FAQ）
 
 **1）`/data` 提示"写入受限、状态保持内存模式"？**
-用非 root 用户（uid 10001）运行，若你把宿主机目录 bind mount 到 `/data` 且属主不是该 uid，会写不进去。两种解决：
-- 用命名卷（推荐）：`-v ysp-python-data:/data`，Docker 会初始化正确权限；
-- 或给宿主机目录授权：`sudo chown -R 10001:10001 /你的目录`。
+这是权限问题：容器默认以非 root(uid 10001) 运行，绑定挂载的宿主机目录属主不是该 uid 就写不进。
+- 用 compose 时已默认 `user: "0:0"`（root）+ `./data` 绑定挂载，群晖上可直接写，无需额外操作；
+- 若你手动 `docker run` 且用 bind mount：加 `--user 0:0`，或 `sudo chown -R 10001:10001 ./data`；也可改用命名卷。
 
 **2）端口被占用？**
 改端口：`docker run -p 9000:9000 ... ysp-python:latest 9000`（宿主端口和容器端口都改）。
