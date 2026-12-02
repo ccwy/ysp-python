@@ -10,7 +10,7 @@
 
 ```
 .
-├── Dockerfile                     # 最小 python:3.11-slim 镜像
+├── Dockerfile                     # 最小 python:3.11-alpine 镜像
 ├── .dockerignore
 ├── docker-compose.yml             # 一键部署（推荐）
 ├── ysp-live-v20261124.py          # 脚本本体
@@ -145,10 +145,11 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 改端口：`docker run -p 9000:9000 ... ysp-live:local 9000`（宿主端口和容器端口都改）。
 
 **3）日志时间戳是 UTC（差 8 小时）？**
-`python:3.11-slim` 默认无 tzdata。如需要本地时间，在 Dockerfile 里加 `RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*`，再设 `ENV TZ=Asia/Shanghai`。
+`python:3.11-alpine` 默认无 tzdata。如需要本地时间，在 Dockerfile 里加 `RUN apk add --no-cache tzdata`（Alpine 用 apk，不是 apt-get），再设 `ENV TZ=Asia/Shanghai`。
 
 **4）镜像多大？**
-基于 `python:3.11-slim`，无 `pip install`，约 130MB 左右；若追求极致可换 `python:3.11-alpine`（脚本纯标准库，通常可直接跑，但请自行验证）。
+基础镜像是官方最小的 `python:3.11-alpine`——**Alpine 底包本身约 5MB**，但加上 CPython 解释器 + 标准库后，整个镜像约 **45–55MB**，相比 `python:3.11-slim`（约 130MB）已大幅缩小。
+> 说明：**不存在「约 5MB 又能跑完整 Python 标准库」的镜像**——5MB 指的是空的 Alpine 底包；光 CPython + 标准库就要 40MB 左右。若还要更小，只能裁掉标准库做静态编译，容易跑不起来，不建议。
 
 **5）为什么没有 `ysp-engine.js` / 4K WASM 引擎？**
 本方案按"纯 Python 环境即可运行"需求制作，脚本在缺少 `ysp-engine.js` 时会自动跳过引擎、回退到设备协议 / 1080p，功能照常。如需完整 4K 引擎，把 `ysp-engine.js` 放进仓库根目录，并在 Dockerfile 里加装 Node.js（`FROM node:20-slim` 作为基础层或将 node 拷入）即可启用。

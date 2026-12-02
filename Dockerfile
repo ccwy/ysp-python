@@ -1,6 +1,8 @@
 # ysp-live — 央视频全频道直播代理
-# 纯 Python 标准库实现，无第三方依赖，最小镜像即可运行（无需 pip install）
-FROM python:3.11-slim
+# 纯 Python 标准库实现，无第三方依赖。
+# 采用官方最小的 Alpine 版 Python 镜像（Alpine 底包本身约 5MB），尽量压缩最终体积。
+# python:3.11-alpine 已自带 ca-certificates，脚本 HTTPS 访问 cctv.cn 可正常校验证书。
+FROM python:3.11-alpine
 
 # PYTHONUNBUFFERED：日志实时输出到 docker logs（不加会延迟/丢行）
 # PYTHONDONTWRITEBYTECODE：不生成 .pyc
@@ -14,10 +16,10 @@ WORKDIR /app
 # 只拷贝脚本本体（无 requirements.txt，无需 pip install）
 COPY ysp-live-v20261124.py /app/ysp-live-v20261124.py
 
-# 持久化目录：保存设备身份 / 缓存状态，挂卷后重建容器不会“变成新设备”
-# 同时创建非 root 用户运行（更安全）
+# 持久化目录 + 非 root 用户（Alpine 用 addgroup/adduser，命令与 Debian 的 useradd 不同）
 RUN mkdir -p /data \
-    && useradd -m -u 10001 -s /usr/sbin/nologin ysp \
+    && addgroup -g 10001 ysp \
+    && adduser -D -u 10001 -G ysp -s /sbin/nologin ysp \
     && chown -R ysp:ysp /data /app
 VOLUME ["/data"]
 
