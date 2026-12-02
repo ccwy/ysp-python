@@ -2,7 +2,7 @@
 
 > **用途声明（重要）**：本仓库仅用于**个人私有化测试**。该脚本是一个"央视频全频道直播代理"，通过模拟电视设备身份访问央视频接口获取直播流，此类访问方式**不符合央视频的服务条款（ToS），并可能涉及合规风险**。请仅在自建、私有、个人测试场景使用，**不要公开分发、不要商用、不要对外提供公共服务**。因使用产生的任何后果由使用者自行承担。
 
-原脚本：`ysp-live-v20261124.py`（纯 Python 标准库，无第三方依赖）。本仓库把它打包成最小 Docker 镜像，并通过 GitHub Actions 构建后发布到 **Releases**。**仓库内的原始脚本不做任何修改。**
+原脚本：`ysp-live-v20261124.py`（纯 Python 标准库，无第三方依赖）。本仓库通过 GitHub Actions 构建 Docker 镜像并发布到 **Releases**；使用时**从 Releases 下载镜像**、用 `docker-compose.yml` 直接运行（**无需本地编译**）。**原始脚本不做任何修改。**
 
 ---
 
@@ -10,9 +10,9 @@
 
 ```
 .
-├── Dockerfile                     # python:3.11-alpine + Node.js（4K/WASM 引擎）
+├── Dockerfile                     # 仅供 CI 构建镜像（python:3.11-alpine + Node.js）
 ├── .dockerignore
-├── docker-compose.yml             # 一键部署（推荐）
+├── docker-compose.yml             # 直接运行（用 Releases 镜像，无需 build）
 ├── ysp-live-v20261124.py          # 脚本本体（原始下载版，未修改）
 ├── ysp-engine.js                  # Web WASM 伴生引擎（4K/高码率，Node 运行）
 ├── .github/workflows/
@@ -24,61 +24,43 @@
 
 ## 一、前置要求
 
-- 已安装 Docker（推荐 Docker 20.10+；Linux / macOS / Windows 均可）
-- 若使用 CI 构建的镜像：到仓库 **Releases** 页下载对应架构的 `tar.gz` 即可（无需登录任何镜像仓库）
+- 已安装 Docker 或群晖 Container Manager（含 docker compose）
+- 到仓库 **Releases** 页下载对应架构的镜像：`ysp-python-amd64.tar.gz` 或 `ysp-python-arm64.tar.gz`
 
 ---
 
-## 二、快速开始（3 种方式，任选其一）
+## 二、快速开始（镜像来自 Releases，无需编译）
 
-### 方式一：本地构建 + 运行（最简单）
+> 导入后镜像名为 `ysp-python:latest`。
 
-在仓库根目录执行：
+### 方式一（推荐）：docker compose
 
 ```bash
-# 1) 构建镜像
-docker build -t ysp-python:latest .
+# 1) 导入镜像（按你的架构选 amd64 / arm64）
+docker load -i ysp-python-amd64.tar.gz
 
-# 2) 运行（后台 + 数据持久化 + 端口映射）
-docker run -d \
-  --name ysp-python \
-  --restart unless-stopped \
-  -p 28767:28767 \
-  -v ysp-python-data:/data \
-  ysp-python:latest
+# 2) 启动（compose 已配好：bridge 网络、端口 28767、./data 持久化，无需 build）
+docker compose up -d
 
-# 3) 看日志 / 验证是否起来
-docker logs -f ysp-python
+# 3) 日志 / 健康检查
+docker compose logs -f
 curl -s http://127.0.0.1:28767/health
 ```
 
-浏览器或播放器打开 **`http://<你的机器IP>:28767/all.m3u`** 即可。
+浏览器/播放器打开 **`http://<你的机器IP>:28767/all.m3u`**。
 
-### 方式二：docker compose（推荐，配置都在文件里）
-
-```bash
-docker compose up -d --build      # 构建并后台启动
-docker compose logs -f            # 看日志
-docker compose down               # 停止并移除容器（数据卷保留）
-```
-
-### 方式三：使用 CI 构建好的镜像（从 GitHub Releases 下载）
-
-GitHub Actions 会把每次构建的镜像打成 `tar.gz` 附件，发布到仓库的 **Releases** 页面。步骤：
-
-1. 打开仓库的 **Releases** 页，下载对应架构附件：`ysp-python-amd64.tar.gz` 或 `ysp-python-arm64.tar.gz`
-2. 导入并运行（导入后镜像名为 `ysp-python:latest`）：
+### 方式二：直接用 docker run（不用 compose）
 
 ```bash
-docker load -i ysp-python-amd64.tar.gz       # 按你的架构选 amd64 / arm64
 docker run -d --name ysp-python --restart unless-stopped \
-  -p 28767:28767 -v ysp-python-data:/data \
+  --network bridge -p 28767:28767 \
+  -v "$(pwd)/data:/data" \
   ysp-python:latest
 ```
 
 ---
 
-## 三、启动参数（覆盖 Dockerfile 的 CMD）
+## 三、启动参数（覆盖镜像默认 CMD）
 
 `docker run` 镜像名后面的参数会作为脚本参数传入。格式：`<端口> [选项...]`
 
@@ -125,23 +107,18 @@ docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 
 ---
 
-## 五、数据持久化（群晖 / 绑定挂载说明）
+## 五、数据持久化
 
-脚本把「设备身份 / 缓存状态」写到 `YSP_DATA_DIR`（容器内 `/data`）。
-
-- **推荐（compose / 群晖）：绑定挂载 `./data:/data`**。数据落在 `docker-compose.yml` 同级的 `data/` 目录——群晖即 `/volume1/docker/ysp-python/data`，在 **File Station 里可见、可备份、可迁移**（命名卷藏在 `@docker/volumes` 下，不便管理，故不采用）。
-- **权限**：群晖上 `./data` 属主通常是 root，容器默认非 root(uid 10001) 写不进去；compose 已用 `user: "0:0"`（root）运行解决。
-- **重置**：`docker compose down` 后 `rm -rf ./data`，再 `docker compose up -d`，即重新生成设备身份。
-- 若用普通 `docker run`（非 compose）：也可继续用命名卷 `-v ysp-python-data:/data`，重置用 `docker volume rm ysp-python-data`。
+- 数据目录**绑定挂载**到 `docker-compose.yml` 同级的 `./data`（群晖即 `/volume1/docker/ysp-python/data`），File Station 里可见、可备份、可迁移（不使用命名卷）。
+- 该目录权限在群晖「项目」里已授予容器用户，**无需额外给 root**。
+- 重置：`docker compose down` → 删除 `./data` 目录 → `docker compose up -d`，即重新生成设备身份。
 
 ---
 
 ## 六、常见问题（FAQ）
 
-**1）`/data` 提示"写入受限、状态保持内存模式"？**
-这是权限问题：容器默认以非 root(uid 10001) 运行，绑定挂载的宿主机目录属主不是该 uid 就写不进。
-- 用 compose 时已默认 `user: "0:0"`（root）+ `./data` 绑定挂载，群晖上可直接写，无需额外操作；
-- 若你手动 `docker run` 且用 bind mount：加 `--user 0:0`，或 `sudo chown -R 10001:10001 ./data`；也可改用命名卷。
+**1）`/data` 写不进去、提示"状态保持内存模式"？**
+确认 `./data` 对容器运行用户可写。群晖 Container Manager 的项目里已为该项目文件夹授权，通常无需处理；若你手动 `docker run` 遇到，给 `./data` 目录写权限即可。
 
 **2）端口被占用？**
 改端口：`docker run -p 9000:9000 ... ysp-python:latest 9000`（宿主端口和容器端口都改）。
