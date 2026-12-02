@@ -1,0 +1,13 @@
+# 只让脚本进镜像，排除其余一切
+.git
+.github
+__pycache__
+*.pyc
+*.pyo
+*.log
+data
+/data
+README.md
+docker-compose.yml
+.dockerignore
+.gitignore

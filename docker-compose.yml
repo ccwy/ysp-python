@@ -1,0 +1,20 @@
+services:
+  ysp-live:
+    build: .
+    image: ysp-live:local
+    container_name: ysp-live
+    ports:
+      - "8767:8767"
+    environment:
+      # 持久化目录（脚本会读写设备身份 / 缓存状态）
+      YSP_DATA_DIR: /data
+      # 如需时间戳正确，取消下一行注释（并确保镜像内有 tzdata，见 README FAQ）
+      # TZ: Asia/Shanghai
+    volumes:
+      - ysp-data:/data
+    restart: unless-stopped
+    # 需要改监听端口或加启动参数时，覆盖 command（会替换 Dockerfile 的 CMD）：
+    # command: ["9000", "--no-4k"]
+
+volumes:
+  ysp-data:
