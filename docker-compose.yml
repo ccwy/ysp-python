@@ -4,8 +4,17 @@ services:
     container_name: ysp-python
     # 群晖 Container Manager：显式使用 bridge 网络
     network_mode: bridge
+    # 方案 A：以 root 运行（覆盖镜像内 USER ysp），
+    # 保证 ./data 绑定挂载不论宿主机目录属主是谁都可读写，根治
+    # "[Errno 13] Permission denied: '/data/.perm_test_*'"（状态保持内存模式）
+    user: "0:0"
     ports:
       - "28767:28767"
+    # 固定 DNS：避免容器启动初期/宿主机 DNS 抖动导致的
+    # "failed to lookup address: [Errno -3] Try again" (EAI_AGAIN)
+    dns:
+      - 223.5.5.5
+      - 119.29.29.29
     environment:
       # 容器内数据目录（脚本读写设备身份 / 缓存状态）
       YSP_DATA_DIR: /data
@@ -13,8 +22,9 @@ services:
       # TZ: Asia/Shanghai
     volumes:
       # 绑定挂载到项目目录下的 ./data（群晖里可见、可备份、可迁移）。
-      # 该目录权限在群晖「项目」里已授予容器用户，无需额外给 root。
       - ./data:/data
     restart: unless-stopped
-    # 默认启用 4K/WASM 引擎（不加 --no-engine）。改端口或退回纯 1080p 时覆盖 command：
-    # command: ["9000", "--no-4k", "--no-engine"]
+    # 已移除 4K/WASM 引擎，强制纯 1080p：
+    #   --no-4k     关闭设备协议并发池（4K/高码率）
+    #   --no-engine 不启动 Web WASM 伴生引擎
+    command: ["28767", "--no-4k", "--no-engine"]
