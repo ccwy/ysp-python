@@ -128,7 +128,7 @@ docker run -d --user 0:0 -p 9000:9000 -v "$(pwd)/data:/data" \
 改端口：`docker run -p 9000:9000 ... ysp-python:latest 9000`（宿主端口和容器端口都改）。
 
 **3）日志时间戳是 UTC（差 8 小时）？**
-`python:3.11-alpine` 默认无 tzdata。如需要本地时间，在 Dockerfile 里加 `RUN apk add --no-cache tzdata`（Alpine 用 apk，不是 apt-get），再设 `ENV TZ=Asia/Shanghai`。
+本镜像**已内置 tzdata 并默认 `TZ=Asia/Shanghai`**（Dockerfile 里 `apk add --no-cache tzdata` + `ENV TZ=Asia/Shanghai`），日志即按上海时间输出，无需手动改。若旧镜像仍显示 UTC，换成用本仓库新构建的镜像即可；如需其它时区，覆盖 compose 的 `TZ` 环境变量即可。
 
 **4）镜像多大？**
 本镜像已移除 Node.js / WASM 引擎，基础镜像只剩最小的 `python:3.11-alpine`，**约 45–55MB**（具体以实际 build 为准）。
