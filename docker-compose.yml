@@ -1,7 +1,7 @@
 services:
   ysp-python:
     build: .
-    image: ysp-python:local
+    image: ysp-python:latest
     container_name: ysp-python
     ports:
       - "8767:8767"

@@ -36,22 +36,22 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # 构建 amd64 镜像并导出为 tar.gz（Releases 附件）
+      # 构建 amd64 镜像（镜像名/tag: ysp-python:latest）并导出为 tar.gz（Releases 附件）
       - name: Build amd64 image -> tar.gz
         run: |
           set -e
           docker buildx build --platform linux/amd64 \
-            -t ysp-python:${{ steps.rel.outputs.tag }}-amd64 \
+            -t ysp-python:latest \
             --output type=docker,dest=/tmp/ysp-python-amd64.tar .
           gzip -9 /tmp/ysp-python-amd64.tar
           ls -lh /tmp/ysp-python-amd64.tar.gz
 
-      # 构建 arm64 镜像并导出为 tar.gz
+      # 构建 arm64 镜像（镜像名/tag: ysp-python:latest）并导出为 tar.gz
       - name: Build arm64 image -> tar.gz
         run: |
           set -e
           docker buildx build --platform linux/arm64 \
-            -t ysp-python:${{ steps.rel.outputs.tag }}-arm64 \
+            -t ysp-python:latest \
             --output type=docker,dest=/tmp/ysp-python-arm64.tar .
           gzip -9 /tmp/ysp-python-arm64.tar
           ls -lh /tmp/ysp-python-arm64.tar.gz
@@ -62,7 +62,7 @@ jobs:
           set -e
           docker load -i /tmp/ysp-python-amd64.tar.gz
           docker run -d --name ysp-test -p 8767:8767 \
-            ysp-python:${{ steps.rel.outputs.tag }}-amd64 8767 --no-4k --no-engine
+            ysp-python:latest 8767 --no-4k --no-engine
           ok=0
           for i in $(seq 1 20); do
             sleep 2
@@ -84,12 +84,12 @@ jobs:
           body: |
             自动构建的 **ysp-python** Docker 镜像（含 4K/WASM 引擎，原始脚本未修改）。
 
-            下载对应架构的 `.tar.gz` 后导入运行：
+            下载对应架构的 `.tar.gz` 后导入运行（导入后镜像名为 `ysp-python:latest`）：
             ```bash
             docker load -i ysp-python-<arch>.tar.gz
             docker run -d --name ysp-python --restart unless-stopped \
               -p 8767:8767 -v ysp-python-data:/data \
-              ysp-python:${{ steps.rel.outputs.tag }}-<arch>
+              ysp-python:latest
             # 播放地址： http://<IP>:8767/all.m3u
             ```
             `<arch>` 取 `amd64` 或 `arm64`。

@@ -37,7 +37,7 @@
 
 ```bash
 # 1) 构建镜像
-docker build -t ysp-python:local .
+docker build -t ysp-python:latest .
 
 # 2) 运行（后台 + 数据持久化 + 端口映射）
 docker run -d \
@@ -45,7 +45,7 @@ docker run -d \
   --restart unless-stopped \
   -p 8767:8767 \
   -v ysp-python-data:/data \
-  ysp-python:local
+  ysp-python:latest
 
 # 3) 看日志 / 验证是否起来
 docker logs -f ysp-python
@@ -67,13 +67,13 @@ docker compose down               # 停止并移除容器（数据卷保留）
 GitHub Actions 会把每次构建的镜像打成 `tar.gz` 附件，发布到仓库的 **Releases** 页面。步骤：
 
 1. 打开仓库的 **Releases** 页，下载对应架构附件：`ysp-python-amd64.tar.gz` 或 `ysp-python-arm64.tar.gz`
-2. 导入并运行（`<release标签>` 形如 `v20261124`，与 Releases 页版本号一致）：
+2. 导入并运行（导入后镜像名为 `ysp-python:latest`）：
 
 ```bash
 docker load -i ysp-python-amd64.tar.gz       # 按你的架构选 amd64 / arm64
 docker run -d --name ysp-python --restart unless-stopped \
   -p 8767:8767 -v ysp-python-data:/data \
-  ysp-python:<release标签>-amd64
+  ysp-python:latest
 ```
 
 ---
@@ -84,7 +84,7 @@ docker run -d --name ysp-python --restart unless-stopped \
 
 ```bash
 # 例：改成容器内 9000 端口 + 只走 1080p（不启用设备协议）
-docker run -d -p 9000:9000 ysp-python:local 9000 --no-4k
+docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 ```
 
 | 参数 | 说明 | 默认 |
@@ -142,7 +142,7 @@ docker run -d -p 9000:9000 ysp-python:local 9000 --no-4k
 - 或给宿主机目录授权：`sudo chown -R 10001:10001 /你的目录`。
 
 **2）端口被占用？**
-改端口：`docker run -p 9000:9000 ... ysp-python:local 9000`（宿主端口和容器端口都改）。
+改端口：`docker run -p 9000:9000 ... ysp-python:latest 9000`（宿主端口和容器端口都改）。
 
 **3）日志时间戳是 UTC（差 8 小时）？**
 `python:3.11-alpine` 默认无 tzdata。如需要本地时间，在 Dockerfile 里加 `RUN apk add --no-cache tzdata`（Alpine 用 apk，不是 apt-get），再设 `ENV TZ=Asia/Shanghai`。
@@ -152,7 +152,7 @@ docker run -d -p 9000:9000 ysp-python:local 9000 --no-4k
 
 **5）4K / WASM 引擎怎么启用？想关掉呢？**
 镜像已内置 `ysp-engine.js` 并安装了 Node.js，**默认启用 WASM 引擎**（4K/高码率走引擎），脚本启动时会自动拉起 `node ysp-engine.js`。
-- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-python:local 8767 --no-4k --no-engine`。
+- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-python:latest 8767 --no-4k --no-engine`。
 - 说明：镜像内运行的是**原始脚本本身、未做任何代码修改**；若个别播放器出现白屏，属引擎分片扩展名的已知问题（根因与处理见 `ysp-live-fix-notes.md`），本仓库不改动原始脚本。
 
 **6）想开机自启 / 崩溃自动重启？**
