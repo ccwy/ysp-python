@@ -24,12 +24,12 @@ RUN mkdir -p /data \
     && chown -R ysp:ysp /data /app
 VOLUME ["/data"]
 
-# 8767：对外服务端口。8787：引擎内部端口（仅容器内 127.0.0.1，无需对外暴露）
-EXPOSE 8767
+# 28767：对外服务端口。8787：引擎内部端口（仅容器内 127.0.0.1，无需对外暴露）
+EXPOSE 28767
 
 USER ysp
 
 # 默认不传 --no-engine → 自动启用 WASM 引擎（4K/高码率走引擎）。
-# 退回纯 Python/1080p：docker run … ysp-python:latest 8767 --no-4k --no-engine
+# 退回纯 Python/1080p：docker run … ysp-python:latest 28767 --no-4k --no-engine
 ENTRYPOINT ["python3", "/app/ysp-live-v20261124.py"]
-CMD ["8767"]
+CMD ["28767"]

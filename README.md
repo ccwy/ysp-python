@@ -43,16 +43,16 @@ docker build -t ysp-python:latest .
 docker run -d \
   --name ysp-python \
   --restart unless-stopped \
-  -p 8767:8767 \
+  -p 28767:28767 \
   -v ysp-python-data:/data \
   ysp-python:latest
 
 # 3) 看日志 / 验证是否起来
 docker logs -f ysp-python
-curl -s http://127.0.0.1:8767/health
+curl -s http://127.0.0.1:28767/health
 ```
 
-浏览器或播放器打开 **`http://<你的机器IP>:8767/all.m3u`** 即可。
+浏览器或播放器打开 **`http://<你的机器IP>:28767/all.m3u`** 即可。
 
 ### 方式二：docker compose（推荐，配置都在文件里）
 
@@ -72,7 +72,7 @@ GitHub Actions 会把每次构建的镜像打成 `tar.gz` 附件，发布到仓�
 ```bash
 docker load -i ysp-python-amd64.tar.gz       # 按你的架构选 amd64 / arm64
 docker run -d --name ysp-python --restart unless-stopped \
-  -p 8767:8767 -v ysp-python-data:/data \
+  -p 28767:28767 -v ysp-python-data:/data \
   ysp-python:latest
 ```
 
@@ -89,7 +89,7 @@ docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 
 | 参数 | 说明 | 默认 |
 |------|------|------|
-| `port` | 监听端口（位置参数，第一个） | `8767` |
+| `port` | 监听端口（位置参数，第一个） | `28767` |
 | `--bind` | 监听地址 | `0.0.0.0` |
 | `--data-dir` | 数据持久化目录（也可用环境变量 `YSP_DATA_DIR`） | `/data` |
 | `--cache-mb` | TS 分片内存缓存（MB） | `200` |
@@ -110,10 +110,10 @@ docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 
 | 地址 | 用途 |
 |------|------|
-| `http://<IP>:8767/all.m3u` | **全频道订阅**（央视 30 + 卫视 34，共 64 路），填到播放器即可 |
-| `http://<IP>:8767/health` | 健康检查（返回 JSON，`ok:true` 表示正常） |
-| `http://<IP>:8767/diag` | 实时诊断日志 |
-| `http://<IP>:8767/<channel>.m3u8` | 单个频道，如 `/cctv1.m3u8`、`/cctv5.m3u8` |
+| `http://<IP>:28767/all.m3u` | **全频道订阅**（央视 30 + 卫视 34，共 64 路），填到播放器即可 |
+| `http://<IP>:28767/health` | 健康检查（返回 JSON，`ok:true` 表示正常） |
+| `http://<IP>:28767/diag` | 实时诊断日志 |
+| `http://<IP>:28767/<channel>.m3u8` | 单个频道，如 `/cctv1.m3u8`、`/cctv5.m3u8` |
 
 **播放器**：在手机上把上面的 `all.m3u` 地址导入到支持 m3u 的播放器即可，例如：
 
@@ -121,7 +121,7 @@ docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 - Windows：**PotPlayer**、**VLC**
 - 电视盒子：**TiviMate**、**Kodi**
 
-同一局域网内，用「宿主机 IP:8767」访问，而不是 `127.0.0.1`。
+同一局域网内，用「宿主机 IP:28767」访问，而不是 `127.0.0.1`。
 
 ---
 
@@ -152,7 +152,7 @@ docker run -d -p 9000:9000 ysp-python:latest 9000 --no-4k
 
 **5）4K / WASM 引擎怎么启用？想关掉呢？**
 镜像已内置 `ysp-engine.js` 并安装了 Node.js，**默认启用 WASM 引擎**（4K/高码率走引擎），脚本启动时会自动拉起 `node ysp-engine.js`。
-- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-python:latest 8767 --no-4k --no-engine`。
+- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-python:latest 28767 --no-4k --no-engine`。
 - 说明：镜像内运行的是**原始脚本本身、未做任何代码修改**；若个别播放器出现白屏，属引擎分片扩展名的已知问题（根因与处理见 `ysp-live-fix-notes.md`），本仓库不改动原始脚本。
 
 **6）想开机自启 / 崩溃自动重启？**

@@ -61,12 +61,12 @@ jobs:
         run: |
           set -e
           docker load -i /tmp/ysp-python-amd64.tar.gz
-          docker run -d --name ysp-test -p 8767:8767 \
-            ysp-python:latest 8767 --no-4k --no-engine
+          docker run -d --name ysp-test -p 28767:28767 \
+            ysp-python:latest 28767 --no-4k --no-engine
           ok=0
           for i in $(seq 1 20); do
             sleep 2
-            if curl -fsS http://127.0.0.1:8767/health >/tmp/health.json 2>/dev/null; then
+            if curl -fsS http://127.0.0.1:28767/health >/tmp/health.json 2>/dev/null; then
               echo "health OK:"; cat /tmp/health.json; ok=1; break
             fi
           done
@@ -88,9 +88,9 @@ jobs:
             ```bash
             docker load -i ysp-python-<arch>.tar.gz
             docker run -d --name ysp-python --restart unless-stopped \
-              -p 8767:8767 -v ysp-python-data:/data \
+              -p 28767:28767 -v ysp-python-data:/data \
               ysp-python:latest
-            # 播放地址： http://<IP>:8767/all.m3u
+            # 播放地址： http://<IP>:28767/all.m3u
             ```
             `<arch>` 取 `amd64` 或 `arm64`。
           files: |
