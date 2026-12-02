@@ -154,7 +154,7 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 **5）4K / WASM 引擎怎么启用？想关掉呢？**
 镜像已内置 `ysp-engine.js` 并安装了 Node.js，**默认启用 WASM 引擎**（4K/高码率走引擎），脚本启动时会自动拉起 `node ysp-engine.js`。
 - 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-live:local 8767 --no-4k --no-engine`。
-- 镜像已内置 `.ts` 分段修复（否则 Docker/WASM 路径在 ffmpeg / VLC 等真实播放器上会白屏）。
+- 说明：镜像内运行的是**原始脚本本身、未做任何代码修改**；若个别播放器出现白屏，属引擎分片扩展名的已知问题（根因与处理见 `ysp-live-fix-notes.md`），本仓库不改动原始脚本。
 
 **6）想开机自启 / 崩溃自动重启？**
 `docker run` 已带 `--restart unless-stopped`；compose 里已配 `restart: unless-stopped`。

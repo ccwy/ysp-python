@@ -3646,7 +3646,7 @@ class LiveTimeline:
         if started < self.published_request:
             latest = self.playlist
             if origin != self.origin:
-                for path in ('/proxy.ts?=', '/engine_proxy.ts?url=', '/bk/'):
+                for path in ('/proxy.ts?=', '/engine_proxy?url=', '/bk/'):
                     latest = latest.replace('\n' + self.origin + path, '\n' + origin + path)
                     latest = latest.replace('URI="' + self.origin + path, 'URI="' + origin + path)
             return self.source, latest
@@ -4292,7 +4292,7 @@ def fetch_upstream_engine_playlist (canonical :str ,host :str ,proto :str ='http
                 if resp .status ==200 :
                     text =resp .read ().decode ('utf-8',errors ='ignore')
                     if '#EXTM3U'in text :
-                        base_prefix =f'{scheme }://{host }/engine_proxy.ts?url='
+                        base_prefix =f'{scheme }://{host }/engine_proxy?url='
                         out_lines =[]
                         for line in text .splitlines ():
                             line_str =line .strip ()
@@ -4982,7 +4982,7 @@ class Handler (BaseHTTPRequestHandler ):
                     except Exception :
                         pass 
             return 
-        if path =='/engine_proxy.ts':
+        if path =='/engine_proxy':
             qs =urllib .parse .parse_qs (parts .query )
             target =qs .get ('url',[''])[0 ]
             if not target :
