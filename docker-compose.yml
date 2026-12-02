@@ -1,8 +1,8 @@
 services:
-  ysp-live:
+  ysp-python:
     build: .
-    image: ysp-live:local
-    container_name: ysp-live
+    image: ysp-python:local
+    container_name: ysp-python
     ports:
       - "8767:8767"
     environment:
@@ -11,10 +11,10 @@ services:
       # 如需时间戳正确，取消下一行注释（并确保镜像内有 tzdata，见 README FAQ）
       # TZ: Asia/Shanghai
     volumes:
-      - ysp-data:/data
+      - ysp-python-data:/data
     restart: unless-stopped
     # 默认启用 4K/WASM 引擎（不加 --no-engine）。改端口或退回纯 1080p 时覆盖 command：
     # command: ["9000", "--no-4k", "--no-engine"]
 
 volumes:
-  ysp-data:
+  ysp-python-data:

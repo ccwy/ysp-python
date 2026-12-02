@@ -1,8 +1,8 @@
-# ysp-live Docker 部署
+# ysp-python Docker 部署
 
 > **用途声明（重要）**：本仓库仅用于**个人私有化测试**。该脚本是一个"央视频全频道直播代理"，通过模拟电视设备身份访问央视频接口获取直播流，此类访问方式**不符合央视频的服务条款（ToS），并可能涉及合规风险**。请仅在自建、私有、个人测试场景使用，**不要公开分发、不要商用、不要对外提供公共服务**。因使用产生的任何后果由使用者自行承担。
 
-原脚本：`ysp-live-v20261124.py`（纯 Python 标准库，无第三方依赖）。本仓库把它打包成最小 Docker 镜像，并提供 CI 自动构建。
+原脚本：`ysp-live-v20261124.py`（纯 Python 标准库，无第三方依赖）。本仓库把它打包成最小 Docker 镜像，并通过 GitHub Actions 构建后发布到 **Releases**。**仓库内的原始脚本不做任何修改。**
 
 ---
 
@@ -13,10 +13,10 @@
 ├── Dockerfile                     # python:3.11-alpine + Node.js（4K/WASM 引擎）
 ├── .dockerignore
 ├── docker-compose.yml             # 一键部署（推荐）
-├── ysp-live-v20261124.py          # 脚本本体
+├── ysp-live-v20261124.py          # 脚本本体（原始下载版，未修改）
 ├── ysp-engine.js                  # Web WASM 伴生引擎（4K/高码率，Node 运行）
 ├── .github/workflows/
-│   └── docker-image.yml           # CI：构建多架构镜像并推送到 GHCR（私有）
+│   └── docker-image.yml           # CI：构建多架构镜像并发布到 GitHub Releases
 └── README.md
 ```
 
@@ -25,7 +25,7 @@
 ## 一、前置要求
 
 - 已安装 Docker（推荐 Docker 20.10+；Linux / macOS / Windows 均可）
-- 本机可访问 `ghcr.io`（若要拉取 CI 构建的私有镜像，还需登录）
+- 若使用 CI 构建的镜像：到仓库 **Releases** 页下载对应架构的 `tar.gz` 即可（无需登录任何镜像仓库）
 
 ---
 
@@ -37,18 +37,18 @@
 
 ```bash
 # 1) 构建镜像
-docker build -t ysp-live:local .
+docker build -t ysp-python:local .
 
 # 2) 运行（后台 + 数据持久化 + 端口映射）
 docker run -d \
-  --name ysp-live \
+  --name ysp-python \
   --restart unless-stopped \
   -p 8767:8767 \
-  -v ysp-data:/data \
-  ysp-live:local
+  -v ysp-python-data:/data \
+  ysp-python:local
 
 # 3) 看日志 / 验证是否起来
-docker logs -f ysp-live
+docker logs -f ysp-python
 curl -s http://127.0.0.1:8767/health
 ```
 
@@ -62,19 +62,18 @@ docker compose logs -f            # 看日志
 docker compose down               # 停止并移除容器（数据卷保留）
 ```
 
-### 方式三：直接使用 CI 构建好的私有镜像（GHCR）
+### 方式三：使用 CI 构建好的镜像（从 GitHub Releases 下载）
 
-GitHub Actions 会把镜像推到 `ghcr.io/<你的用户名>/<仓库名>`（**私有**）。拿到镜像后：
+GitHub Actions 会把每次构建的镜像打成 `tar.gz` 附件，发布到仓库的 **Releases** 页面。步骤：
+
+1. 打开仓库的 **Releases** 页，下载对应架构附件：`ysp-python-amd64.tar.gz` 或 `ysp-python-arm64.tar.gz`
+2. 导入并运行（`<release标签>` 形如 `v20261124`，与 Releases 页版本号一致）：
 
 ```bash
-# 登录 GHCR（用 GitHub 用户名 + 个人访问令牌 PAT，PAT 需 read:packages 权限）
-echo <你的PAT> | docker login ghcr.io -u <你的GitHub用户名> --password-stdin
-
-# 拉取并运行
-docker pull ghcr.io/<你的用户名>/<仓库名>:latest
-docker run -d --name ysp-live --restart unless-stopped \
-  -p 8767:8767 -v ysp-data:/data \
-  ghcr.io/<你的用户名>/<仓库名>:latest
+docker load -i ysp-python-amd64.tar.gz       # 按你的架构选 amd64 / arm64
+docker run -d --name ysp-python --restart unless-stopped \
+  -p 8767:8767 -v ysp-python-data:/data \
+  ysp-python:<release标签>-amd64
 ```
 
 ---
@@ -85,7 +84,7 @@ docker run -d --name ysp-live --restart unless-stopped \
 
 ```bash
 # 例：改成容器内 9000 端口 + 只走 1080p（不启用设备协议）
-docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
+docker run -d -p 9000:9000 ysp-python:local 9000 --no-4k
 ```
 
 | 参数 | 说明 | 默认 |
@@ -128,10 +127,10 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 
 ## 五、数据持久化
 
-脚本会把「设备身份 / 缓存状态」写到 `YSP_DATA_DIR`（默认 `/data`）。用命名卷 `-v ysp-data:/data` 挂载后：
+脚本会把「设备身份 / 缓存状态」写到 `YSP_DATA_DIR`（默认 `/data`）。用命名卷 `-v ysp-python-data:/data` 挂载后：
 
 - 重建容器不会"变成一台新设备"，减少反复注册；
-- 想彻底重置（重新生成身份）：`docker volume rm ysp-data`（先 `docker rm -f ysp-live`）。
+- 想彻底重置（重新生成身份）：`docker volume rm ysp-python-data`（先 `docker rm -f ysp-python`）。
 
 ---
 
@@ -139,11 +138,11 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 
 **1）`/data` 提示"写入受限、状态保持内存模式"？**
 用非 root 用户（uid 10001）运行，若你把宿主机目录 bind mount 到 `/data` 且属主不是该 uid，会写不进去。两种解决：
-- 用命名卷（推荐）：`-v ysp-data:/data`，Docker 会初始化正确权限；
+- 用命名卷（推荐）：`-v ysp-python-data:/data`，Docker 会初始化正确权限；
 - 或给宿主机目录授权：`sudo chown -R 10001:10001 /你的目录`。
 
 **2）端口被占用？**
-改端口：`docker run -p 9000:9000 ... ysp-live:local 9000`（宿主端口和容器端口都改）。
+改端口：`docker run -p 9000:9000 ... ysp-python:local 9000`（宿主端口和容器端口都改）。
 
 **3）日志时间戳是 UTC（差 8 小时）？**
 `python:3.11-alpine` 默认无 tzdata。如需要本地时间，在 Dockerfile 里加 `RUN apk add --no-cache tzdata`（Alpine 用 apk，不是 apt-get），再设 `ENV TZ=Asia/Shanghai`。
@@ -153,7 +152,7 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 
 **5）4K / WASM 引擎怎么启用？想关掉呢？**
 镜像已内置 `ysp-engine.js` 并安装了 Node.js，**默认启用 WASM 引擎**（4K/高码率走引擎），脚本启动时会自动拉起 `node ysp-engine.js`。
-- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-live:local 8767 --no-4k --no-engine`。
+- 退回纯 Python（仅 1080p）：启动加 `--no-4k --no-engine`，例如 `docker run … ysp-python:local 8767 --no-4k --no-engine`。
 - 说明：镜像内运行的是**原始脚本本身、未做任何代码修改**；若个别播放器出现白屏，属引擎分片扩展名的已知问题（根因与处理见 `ysp-live-fix-notes.md`），本仓库不改动原始脚本。
 
 **6）想开机自启 / 崩溃自动重启？**
@@ -163,41 +162,41 @@ docker run -d -p 9000:9000 ysp-live:local 9000 --no-4k
 
 ## 七、CI（GitHub Actions）说明
 
-`.github/workflows/docker-image.yml` 会在以下时机触发：
+`.github/workflows/docker-image.yml` 在以下时机触发：
 
-- 推送到 `main` 分支
-- 打 `v*` 标签
-- 在 Actions 页面手动 `Run workflow`
+- 推送 `v*` 标签
+- 在 Actions 页面手动 `Run workflow`（可填写 release 标签）
 
-它做两件事：
+流程：
 
-1. **smoke-test**：先构建镜像、`docker run` 起来、`curl /health` 确认返回 `ok` 才继续（保证推上去的镜像一定能跑）。
-2. **build-and-push**：用 Buildx 构建 `linux/amd64` + `linux/arm64` 双架构镜像，推送到 `ghcr.io/<owner>/<repo>`（`latest` + 分支名 + tag + sha 多个标签）。私有仓库的镜像包默认也是私有的。
+1. **构建**：用 Buildx 分别构建 `linux/amd64` 和 `linux/arm64` 镜像，各导出为 `ysp-python-<arch>.tar.gz`。
+2. **冒烟测试**：载入 amd64 镜像、`docker run` 起来、`curl /health` 返回 `ok` 才继续。
+3. **发布**：把两个架构的 `tar.gz` 作为附件发布到 GitHub **Release**（**不推送到 GHCR**）。
 
-> 无需额外配置 secret：使用内置的 `GITHUB_TOKEN`（已声明 `packages: write` 权限）登录 GHCR 即可。
+> 无需额外 secret：发布 Release 使用内置 `GITHUB_TOKEN`（workflow 已声明 `permissions: contents: write`）。
 
 ---
 
-## 八、创建私有 GitHub 仓库并推送（一步到位）
+## 八、创建私有 GitHub 仓库并推送
 
-本沙箱内没有 GitHub 凭证 / `gh` / Docker，所以仓库已为你 `git commit` 好，你在**自己的机器上**执行下面任一方式即可创建私有仓库并推送，随后 Actions 会自动构建镜像。
+本沙箱内没有 GitHub 凭证 / `gh` / Docker，所以仓库已在本地 `git commit` 好。你在**自己的机器上**执行下面任一方式即可创建私有仓库并推送，随后打 `v*` 标签 / 手动运行即可触发构建并把镜像发布到 Releases。
 
 **方式 A：使用 `gh` CLI（最省事）**
 
 ```bash
-cd ysp-live
+cd ysp-python
 gh auth login                        # 首次需登录
-gh repo create ysp-live --private --source=. --remote=origin --push
+gh repo create ysp-python --private --source=. --remote=origin --push
 ```
 
 **方式 B：纯 git**
 
 ```bash
-cd ysp-live
-git remote add origin https://github.com/<你的用户名>/ysp-live.git
+cd ysp-python
+git remote add origin https://github.com/<你的用户名>/ysp-python.git
 git branch -M main
 git push -u origin main
 # （先在 GitHub 网页端 New repository 里建一个空的 private 仓库）
 ```
 
-推送后进入仓库的 **Actions** 标签页即可看到构建进度；构建完成后到 **Packages** 里能看到私有镜像。
+推送后：打标签 `git tag v20261124 && git push origin v20261124`（或在 Actions 页手动 Run workflow），构建产物会出现在仓库 **Releases** 页。

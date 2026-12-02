@@ -1,4 +1,4 @@
-# ysp-live — 央视频全频道直播代理（含 4K / WASM 引擎）
+# ysp-python — 央视频全频道直播代理（含 4K / WASM 引擎）
 # Python 脚本本身纯标准库；伴生引擎 ysp-engine.js 只用 Node 内置模块（http/https/crypto/url），
 # 无需 npm install。基础镜像用最小的 Alpine 版 Python，再叠加 Alpine 的 nodejs 以启用 4K/WASM 引擎。
 FROM python:3.11-alpine
@@ -30,6 +30,6 @@ EXPOSE 8767
 USER ysp
 
 # 默认不传 --no-engine → 自动启用 WASM 引擎（4K/高码率走引擎）。
-# 退回纯 Python/1080p：docker run … ysp-live:local 8767 --no-4k --no-engine
+# 退回纯 Python/1080p：docker run … ysp-python:local 8767 --no-4k --no-engine
 ENTRYPOINT ["python3", "/app/ysp-live-v20261124.py"]
 CMD ["8767"]
